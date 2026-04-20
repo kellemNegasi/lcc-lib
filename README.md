@@ -4,10 +4,10 @@
 
 ## What is implemented
 
-- Secure aggregation for NumPy vectors or tensors:
-  - secure sum
-  - secure mean
-  - weighted mean
+- Protocol-first secure aggregation for NumPy vectors or tensor lists:
+  - flatten -> quantize -> share -> helper aggregate -> reconstruct -> unflatten
+  - deterministic in-process helper/shareholder simulation
+  - secure sum and mean building blocks for higher-level integrations
 - Secure grouped reductions for clustering:
   - grouped sums
   - grouped counts
@@ -20,19 +20,21 @@
 
 ```text
 src/lcc_lib/
-  config.py                # dataclass configs
+  aggregation/             # protocol-first secure aggregation entrypoints
+  quantization/            # float <-> finite-field conversion
   coding/                  # finite-field math, quantization, encoding, decoding
-  protocols/               # secure aggregation, grouped reduction, clustering
-  runtime/                 # local helper-node simulation
+  protocols/               # compatibility layer plus grouped reduction/clustering
+  runtime/                 # in-memory helper runtime and legacy simulator
   adapters/                # future integration notes for Flower
   utils/                   # validation and shared math helpers
 ```
 
 The important separation is:
 
-- `coding/`: low-level Lagrange coded secret sharing primitives
-- `protocols/`: reusable secure services built on top of those primitives
-- `runtime/`: transport/runtime simulation only
+- `quantization/`: deterministic real-to-field conversion
+- `coding/`: low-level finite-field and share-coding primitives
+- `aggregation/`: the stable secure aggregation API used by external projects
+- `runtime/`: helper transport/runtime simulation only
 
 ## Security model and scope
 
@@ -61,6 +63,17 @@ Each client encodes its local update as the value of a polynomial at helper eval
 
 This is LCC-inspired because it uses Lagrange-coded interpolation matrices and the same encode -> helper compute -> decode workflow, but it is packaged as a reusable secure aggregation library rather than a task-specific oracle.
 
+The current public secure-aggregation entrypoint is:
+
+- `lcc_lib.aggregation.secure_aggregator.SecureAggregator`
+
+with companion public modules:
+
+- `lcc_lib.quantization.quantizer`
+- `lcc_lib.coding.field_ops`
+- `lcc_lib.coding.share_codec`
+- `lcc_lib.runtime.in_memory_helpers`
+
 ## Secure clustering in this implementation
 
 The clustering pipeline is practical by design:
@@ -86,6 +99,31 @@ Tests:
 ```bash
 cd lcc-lib
 python3 -m pytest
+```
+
+Minimal secure aggregation example:
+
+```python
+import numpy as np
+
+from lcc_lib.aggregation.secure_aggregator import SecureAggregationConfig, SecureAggregator
+from lcc_lib.coding.field_ops import FieldConfig
+from lcc_lib.coding.share_codec import ShareEncodingConfig
+from lcc_lib.quantization.quantizer import QuantizationConfig
+
+aggregator = SecureAggregator(
+    SecureAggregationConfig(
+        field_config=FieldConfig(modulus=2_147_483_647),
+        quantization=QuantizationConfig(field_modulus=2_147_483_647, scale=65536),
+        encoding=ShareEncodingConfig(num_helpers=5, privacy_threshold=2, reconstruction_threshold=3, seed=7),
+    )
+)
+
+result = aggregator.aggregate(
+    [np.array([0.5, 1.0]), np.array([1.5, -0.25])],
+    round_id=1,
+)
+print(result.aggregated_flat_vector)
 ```
 
 ## Flower-oriented design notes

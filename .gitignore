@@ -3,3 +3,8 @@
 *.pyc
 *.pyo
 .codex
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
