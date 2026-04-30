@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from lcc_lib.coding.field import matmul_mod
 from lcc_lib.coding.lagrange import lagrange_evaluation_matrix
 
 
@@ -30,5 +31,4 @@ class LCCDecoder:
             target_points=targets,
             prime=self.prime,
         )
-        decoded = np.tensordot(decoding_matrix, shares, axes=(1, 0))
-        return np.mod(decoded, self.prime).astype(np.int64, copy=False)
+        return matmul_mod(decoding_matrix, shares, self.prime)

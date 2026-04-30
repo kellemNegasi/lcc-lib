@@ -27,6 +27,43 @@ def product_mod(values: list[int] | tuple[int, ...], prime: int) -> int:
     return result
 
 
+def matmul_mod(matrix: np.ndarray, values: np.ndarray, prime: int) -> np.ndarray:
+    """Compute ``matrix @ values`` in ``GF(prime)`` without overflowing ``int64``.
+
+    NumPy integer matmul/tensordot accumulates products before reduction, which can
+    corrupt results when field elements and interpolation coefficients are both large.
+    This helper keeps all accumulation reduced modulo ``prime``.
+    """
+
+    lhs = np.asarray(matrix, dtype=np.int64)
+    rhs = np.asarray(values, dtype=np.int64)
+    if lhs.ndim != 2:
+        raise ValueError("matrix must be two-dimensional.")
+    if rhs.ndim < 1:
+        raise ValueError("values must have at least one dimension.")
+    if lhs.shape[1] != rhs.shape[0]:
+        raise ValueError(
+            "matrix column count must match the leading dimension of values. "
+            f"Got {lhs.shape[1]} and {rhs.shape[0]}."
+        )
+
+    trailing_shape = rhs.shape[1:]
+    result = np.zeros((lhs.shape[0], *trailing_shape), dtype=np.int64)
+    prime_int = int(prime)
+
+    for row_index, row in enumerate(lhs):
+        accumulator = np.zeros(trailing_shape, dtype=object)
+        for col_index, coefficient in enumerate(row):
+            coefficient_int = int(coefficient) % prime_int
+            if coefficient_int == 0:
+                continue
+            term = (np.asarray(rhs[col_index], dtype=object) * coefficient_int) % prime_int
+            accumulator = (accumulator + term) % prime_int
+        result[row_index] = np.asarray(accumulator, dtype=np.int64)
+
+    return result
+
+
 def to_field(array: np.ndarray, prime: int) -> np.ndarray:
     """Map integer arrays into the finite field."""
 

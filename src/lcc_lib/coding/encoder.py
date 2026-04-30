@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from lcc_lib.coding.field import matmul_mod
 from lcc_lib.coding.lagrange import lagrange_evaluation_matrix
 
 
@@ -41,8 +42,7 @@ class LCCEncoder:
                 "Source values must provide one payload per source point. "
                 f"Expected {len(self.source_points)}, got {source_values.shape[0]}."
             )
-        shares = np.tensordot(self.encoding_matrix, source_values, axes=(1, 0))
-        shares = np.mod(shares, self.prime).astype(np.int64, copy=False)
+        shares = matmul_mod(self.encoding_matrix, source_values, self.prime)
         return EncodedShares(
             evaluation_points=self.evaluation_points,
             shares=shares,
