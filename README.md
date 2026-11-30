@@ -7,7 +7,8 @@
 - Protocol-first secure aggregation for NumPy vectors or tensor lists:
   - flatten -> quantize -> share -> helper aggregate -> reconstruct -> unflatten
   - deterministic in-process helper/shareholder simulation
-  - secure sum and mean building blocks for higher-level integrations
+  - direct sums and arithmetic means with `SecureAggregator`
+  - client-side encoding and server-side weighted sums with `ClientPayloadEncoder` and `EncodedShareAggregator`
 - Secure grouped reductions for clustering:
   - grouped sums
   - grouped counts
@@ -29,50 +30,33 @@ src/lcc_lib/
   utils/                   # validation and shared math helpers
 ```
 
-The important separation is:
-
 - `quantization/`: deterministic real-to-field conversion
 - `coding/`: low-level finite-field and share-coding primitives
-- `aggregation/`: the stable secure aggregation API used by external projects
+- `aggregation/`: the direct and pre-encoded aggregation APIs
 - `runtime/`: helper transport/runtime simulation only
 
 ## Security model and scope
 
-This first version targets an honest-but-curious setting:
+This library provides deterministic, in-process simulations of Lagrange-coded aggregation. Use simulated inputs to evaluate the protocol. The client encoder uses a deterministic, non-cryptographic seed derivation that can reuse masks across clients or repeated encodings for a client and round. The simulation provides no production privacy guarantee, authenticated transport, or malicious-helper detection.
 
-- client values are masked with random polynomial shares over a finite field
-- helpers only see encoded shares
-- the aggregate is reconstructed from at least `privacy_threshold + 1` helper responses
-- missing helper responses are tolerated as long as the reconstruction threshold is met
-
-Not implemented in this version:
-
-- malicious helper detection/correction
-- cryptographic transport/authentication
-- direct Flower integration
-- optimized straggler scheduling
+The decoder requires the configured reconstruction threshold, which defaults to `privacy_threshold + 1`. Both aggregation entry points in `lcc_lib.aggregation` currently require every configured helper to receive a share from every contributing client. The compatibility API used by `main.py` can simulate missing helper responses as long as its reconstruction threshold is met.
 
 ## Secure aggregation in this implementation
 
 Each client encodes its local update as the value of a polynomial at helper evaluation points:
 
-- the secret is placed at a distinguished point, `x = 0`
+- the secret is placed at a distinguished point, which defaults to `x = 0`
 - random masks occupy additional source points
 - helpers receive polynomial evaluations, sum them locally, and return only aggregated coded values
-- the decoder interpolates the aggregated polynomial at `x = 0` to recover the aggregate
+- the decoder interpolates the aggregated polynomial at the secret point to recover the aggregate
 
 This is LCC-inspired because it uses Lagrange-coded interpolation matrices and the same encode -> helper compute -> decode workflow, but it is packaged as a reusable secure aggregation library rather than a task-specific oracle.
 
-The current public secure-aggregation entrypoint is:
+The aggregation APIs in `lcc_lib.aggregation` support NumPy arrays and lists of tensors. All clients in a round must use matching tensor layouts.
 
-- `lcc_lib.aggregation.secure_aggregator.SecureAggregator`
-
-with companion public modules:
-
-- `lcc_lib.quantization.quantizer`
-- `lcc_lib.coding.field_ops`
-- `lcc_lib.coding.share_codec`
-- `lcc_lib.runtime.in_memory_helpers`
+- `SecureAggregator.aggregate()` takes plaintext inputs and simulates the full round. It returns a sum by default or an arithmetic mean with `compute_mean=True`.
+- `ClientPayloadEncoder.encode()` returns an `EncodedClientUpdate` containing tensor layout metadata and one share per helper.
+- `EncodedShareAggregator.aggregate_encoded()` takes the encoded updates and reconstructs the weighted sum through the in-process helper runtime.
 
 ## Secure clustering in this implementation
 
@@ -87,26 +71,21 @@ This keeps the protocol reusable for federated clustering while avoiding unneces
 
 ## Running
 
-Demo:
+Use Python 3.12 or later. From the repository root, install the library and its test dependencies, then run the tests.
 
 ```bash
-cd lcc-lib
-python3 main.py
+python -m pip install -e '.[dev]'
+python -m pytest
 ```
 
-Tests:
+Run `python main.py` to see aggregation and clustering through the package-root compatibility API.
 
-```bash
-cd lcc-lib
-python3 -m pytest
-```
-
-Minimal secure aggregation example:
+### Direct aggregation
 
 ```python
 import numpy as np
 
-from lcc_lib.aggregation.secure_aggregator import SecureAggregationConfig, SecureAggregator
+from lcc_lib.aggregation import SecureAggregationConfig, SecureAggregator
 from lcc_lib.coding.field_ops import FieldConfig
 from lcc_lib.coding.share_codec import ShareEncodingConfig
 from lcc_lib.quantization.quantizer import QuantizationConfig
@@ -115,7 +94,9 @@ aggregator = SecureAggregator(
     SecureAggregationConfig(
         field_config=FieldConfig(modulus=2_147_483_647),
         quantization=QuantizationConfig(field_modulus=2_147_483_647, scale=65536),
-        encoding=ShareEncodingConfig(num_helpers=5, privacy_threshold=2, reconstruction_threshold=3, seed=7),
+        encoding=ShareEncodingConfig(
+            num_helpers=5, privacy_threshold=2, reconstruction_threshold=3, seed=7
+        ),
     )
 )
 
@@ -123,8 +104,39 @@ result = aggregator.aggregate(
     [np.array([0.5, 1.0]), np.array([1.5, -0.25])],
     round_id=1,
 )
-print(result.aggregated_flat_vector)
+print(result.aggregated_flat_vector)  # [2.   0.75]
 ```
+
+### Client-side encoding and weighted sums
+
+Use the same configuration and round ID on the client and aggregator sides. Use a unique client ID for each contributor in the round. Callers must keep the configuration and round ID in sync because encoded updates omit them.
+
+```python
+import numpy as np
+
+from lcc_lib.aggregation import (
+    ClientPayloadEncoder,
+    EncodedShareAggregator,
+    SecureAggregationConfig,
+)
+
+config = SecureAggregationConfig()
+encoder = ClientPayloadEncoder(config)
+aggregator = EncodedShareAggregator(config)
+round_id = 1
+
+updates = [
+    encoder.encode(np.array([0.5, 1.0]), client_id="a", round_id=round_id, weight=2.0),
+    encoder.encode(np.array([1.5, -0.25]), client_id="b", round_id=round_id, weight=1.0),
+]
+result = aggregator.aggregate_encoded(updates, round_id=round_id)
+
+print(result.aggregated_flat_vector)  # [2.5  1.75]
+```
+
+Each client multiplies its input by `weight` before quantization. The encoded aggregator always returns a weighted sum, even when `compute_mean=True`. To obtain a weighted mean, divide by the known, nonzero sum of weights. The result's `max_abs_error` is `NaN` because the aggregator has no plaintext baseline.
+
+The encoder checks the signed field range for each client separately. Callers must also ensure that the sum of the rounded, scaled contributions for each component stays within `[-(p - 1) / 2, (p - 1) / 2]`, where `p` is the field modulus. A sum outside that range can wrap silently.
 
 ## Flower-oriented design notes
 
@@ -135,4 +147,4 @@ The public objects are shaped so they can later sit behind Flower strategies:
 - `SecureClustering`
 - explicit config dataclasses for helper topology and quantization
 
-Later Flower integration would mainly need transport/adaptation code to move client payloads into these protocol services and map decoded aggregates back into strategy updates.
+A Flower integration would need a transport for helper shares, authenticated client and round identities, and an adapter that maps decoded aggregates back to strategy updates.
