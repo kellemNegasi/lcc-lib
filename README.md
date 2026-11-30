@@ -43,6 +43,8 @@ The decoder requires the configured reconstruction threshold, which defaults to 
 
 ## Secure aggregation in this implementation
 
+![Encoded aggregation architecture showing client-side encoding, helper-side share summation, and weighted sum reconstruction](assets/figure.svg)
+
 Each client encodes its local update as the value of a polynomial at helper evaluation points:
 
 - the secret is placed at a distinguished point, which defaults to `x = 0`

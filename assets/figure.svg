@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2050 1000" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">LCC-Lib encoded aggregation architecture</title>
+  <desc id="diagram-desc">Two clients encode weighted NumPy updates into polynomial shares. A server-side in-memory simulation receives each client’s full share bundle, routes shares to helpers, and sums them modulo the field modulus p. The aggregator interpolates the aggregate shares, dequantizes the result, restores tensor shapes, and outputs the weighted sum.</desc>  <defs>
+    <marker id="arrow-dark" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#34465a"/>
+    </marker>
+    <marker id="arrow-share" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#3978a8"/>
+    </marker>
+    <marker id="arrow-aggregate" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#b76a28"/>
+    </marker>
+    <style>
+      text { font-family: Inter, "Segoe UI", Arial, sans-serif; fill: #203044; }
+      .section { font-size: 25px; font-weight: 700; }
+      .class-label { font-size: 17px; font-weight: 700; letter-spacing: .2px; }
+      .title { font-size: 21px; font-weight: 700; }
+      .body { font-size: 17px; }
+      .small { font-size: 15px; }
+      .tiny { font-size: 14px; }
+      .step { fill: #ffffff; stroke: #c8d3df; stroke-width: 1.5; }
+      .client-card { fill: #f4faf9; stroke: #78aaa4; stroke-width: 2; }
+      .share-card { fill: #f1f7fb; stroke: #7ca4c1; stroke-width: 1.7; }
+      .aggregate-card { fill: #fff7ef; stroke: #c98a53; stroke-width: 1.8; }
+      .connector { fill: none; stroke: #34465a; stroke-width: 2.5; marker-end: url(#arrow-dark); stroke-linecap: round; stroke-linejoin: round; }
+      .share-connector { fill: none; stroke: #3978a8; stroke-width: 2.5; marker-end: url(#arrow-share); stroke-linecap: round; stroke-linejoin: round; }
+      .aggregate-connector { fill: none; stroke: #b76a28; stroke-width: 2.5; marker-end: url(#arrow-aggregate); stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>  <rect x="0" y="0" width="2050" height="1000" fill="#ffffff"/>  <!-- Column headings -->
+  <text class="section" x="42" y="58">1. Client-side encoding</text>
+<text class="section" x="600" y="58">2. In-memory helper aggregation</text>
+<text class="section" x="1525" y="58">3. Aggregate reconstruction</text>
+  <!-- Client encoder label -->
+  <rect x="42" y="78" width="245" height="34" rx="17" fill="#e5f2f0" stroke="#78aaa4"/>
+  <text class="class-label" x="164" y="101" text-anchor="middle">ClientPayloadEncoder</text>  <!-- Client 1 -->
+  <rect class="client-card" x="42" y="135" width="490" height="340" rx="16"/>
+  <text class="title" x="66" y="170">Client 1</text>
+  <rect class="step" x="66" y="187" width="442" height="52" rx="9"/>
+  <text class="body" x="86" y="220">NumPy array or tensor list</text>
+  <path class="connector" d="M287 239 V252"/>
+  <rect class="step" x="66" y="258" width="442" height="52" rx="9"/>
+  <text class="body" x="86" y="291">Flatten and record tensor shapes</text>
+  <path class="connector" d="M287 310 V323"/>
+  <rect class="step" x="66" y="329" width="442" height="62" rx="9"/>
+  <text class="body" x="86" y="355">Apply client weight and quantize</text>
+  <text class="body" x="86" y="379">into a finite field</text>
+  <path class="connector" d="M287 391 V404"/>
+  <rect class="share-card" x="66" y="410" width="442" height="48" rx="9"/>
+  <text class="body" x="86" y="440">Generate one polynomial share per helper</text>  <!-- Client 2 -->
+  <rect class="client-card" x="42" y="515" width="490" height="340" rx="16"/>
+  <text class="title" x="66" y="550">Client 2</text>
+  <rect class="step" x="66" y="567" width="442" height="52" rx="9"/>
+  <text class="body" x="86" y="600">NumPy array or tensor list</text>
+  <path class="connector" d="M287 619 V632"/>
+  <rect class="step" x="66" y="638" width="442" height="52" rx="9"/>
+  <text class="body" x="86" y="671">Flatten and record tensor shapes</text>
+  <path class="connector" d="M287 690 V703"/>
+  <rect class="step" x="66" y="709" width="442" height="62" rx="9"/>
+  <text class="body" x="86" y="735">Apply client weight and quantize</text>
+  <text class="body" x="86" y="759">into a finite field</text>
+  <path class="connector" d="M287 771 V784"/>
+  <rect class="share-card" x="66" y="790" width="442" height="48" rx="9"/>
+  <text class="body" x="86" y="820">Generate one polynomial share per helper</text>  <!-- Server-side boundary -->
+  <rect x="575" y="125" width="925" height="755" rx="22" fill="#fbfcfe" stroke="#8292a5" stroke-width="2" stroke-dasharray="10 8"/>
+  <rect x="600" y="108" width="338" height="34" rx="17" fill="#ffffff"/>
+  <text class="class-label" x="615" y="132">Server-side in-memory simulation</text>  <!-- Client share bundle arrows into route box -->
+  <path class="share-connector" d="M508 434 H552 V435 H620"/>
+  <path class="share-connector" d="M508 814 H552 V535 H620"/>  <!-- Route stage -->
+  <rect x="620" y="395" width="220" height="180" rx="14" fill="#f5f8fb" stroke="#6e849a" stroke-width="2"/>
+  <text class="title" x="730" y="430" text-anchor="middle">Route encoded</text>
+  <text class="title" x="730" y="456" text-anchor="middle">client updates</text>
+  <text class="small" x="730" y="490" text-anchor="middle">Receive each full client</text>
+  <text class="small" x="730" y="511" text-anchor="middle">share bundle, then route</text>
+  <text class="small" x="730" y="532" text-anchor="middle">shares internally</text>  <!-- Router to helpers: shared bus and per-helper branches -->
+  <path d="M840 485 H875 V275 M875 485 V695" fill="none" stroke="#3978a8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="share-connector" d="M875 275 H920"/>
+  <path class="share-connector" d="M875 485 H920"/>
+  <path class="share-connector" d="M875 695 H920"/>  <!-- Helpers -->
+  <rect class="share-card" x="920" y="220" width="250" height="110" rx="14"/>
+  <text class="title" x="1045" y="257" text-anchor="middle">Helper 1</text>
+  <text class="small" x="1045" y="283" text-anchor="middle">Receives its client shares</text>
+  <text class="small" x="1045" y="305" text-anchor="middle">and sums modulo p</text>  <rect class="share-card" x="920" y="430" width="250" height="110" rx="14"/>
+  <text class="title" x="1045" y="467" text-anchor="middle">Helper 2</text>
+  <text class="small" x="1045" y="493" text-anchor="middle">Receives its client shares</text>
+  <text class="small" x="1045" y="515" text-anchor="middle">and sums modulo p</text>  <rect class="share-card" x="920" y="640" width="250" height="110" rx="14"/>
+  <text class="title" x="1045" y="677" text-anchor="middle">Helper N</text>
+  <text class="small" x="1045" y="703" text-anchor="middle">Receives its client shares</text>
+  <text class="small" x="1045" y="725" text-anchor="middle">and sums modulo p</text>
+  <text class="small" x="1045" y="795" text-anchor="middle">Each helper sums its shares across clients modulo p</text>
+<text class="tiny" x="1045" y="818" text-anchor="middle">p is the field modulus</text>
+  <!-- Helper aggregate shares to reconstruction -->
+  <path class="aggregate-connector" d="M1170 275 H1200 V445 H1225"/>
+  <path class="aggregate-connector" d="M1170 485 H1225"/>
+  <path class="aggregate-connector" d="M1170 695 H1200 V525 H1225"/>
+  <text class="tiny" x="1193" y="352" text-anchor="end" fill="#9d571f">aggregate shares</text>
+  <text class="tiny" x="1193" y="475" text-anchor="end" fill="#9d571f">aggregate shares</text>
+  <text class="tiny" x="1193" y="625" text-anchor="end" fill="#9d571f">aggregate shares</text>  <!-- Reconstruction stage -->
+  <rect x="1225" y="395" width="245" height="180" rx="14" fill="#fff7ef" stroke="#c98a53" stroke-width="2"/>
+  <rect x="1238" y="355" width="218" height="30" rx="15" fill="#fff1e3" stroke="#c98a53"/>
+  <text class="class-label" x="1347" y="376" text-anchor="middle">EncodedShareAggregator</text>
+  <text class="title" x="1347" y="440" text-anchor="middle">Interpolate at the</text>
+  <text class="title" x="1347" y="466" text-anchor="middle">secret point</text>
+  <text class="small" x="1347" y="510" text-anchor="middle">Combine aggregate shares</text>
+  <text class="small" x="1347" y="532" text-anchor="middle">to recover encoded sum</text>  <!-- Post-reconstruction output path -->
+  <path class="connector" d="M1470 485 H1515"/>
+  <rect x="1525" y="420" width="220" height="130" rx="14" fill="#f6f8fa" stroke="#8796a7" stroke-width="2"/>
+  <text class="title" x="1635" y="459" text-anchor="middle">Dequantize and</text>
+  <text class="title" x="1635" y="486" text-anchor="middle">restore tensor shapes</text>
+  <text class="small" x="1635" y="519" text-anchor="middle">Recover NumPy structure</text>  <path class="connector" d="M1745 485 H1780"/>
+  <rect x="1790" y="405" width="230" height="160" rx="14" fill="#eaf3f1" stroke="#5f9b92" stroke-width="2.2"/>
+  <text class="title" x="1905" y="448" text-anchor="middle">Weighted sum of</text>
+  <text class="title" x="1905" y="477" text-anchor="middle">client updates</text>
+  <text class="small" x="1905" y="519" text-anchor="middle">Restored tensor list / array</text>  <!-- Legend and optional footnote -->
+  <rect x="1525" y="655" width="22" height="18" rx="4" fill="#f4faf9" stroke="#78aaa4" stroke-width="1.5"/>
+  <text class="small" x="1558" y="670">Client input</text>
+  <rect x="1680" y="655" width="22" height="18" rx="4" fill="#f1f7fb" stroke="#7ca4c1" stroke-width="1.5"/>
+  <text class="small" x="1713" y="670">Individual shares</text>
+  <rect x="1525" y="689" width="22" height="18" rx="4" fill="#fff7ef" stroke="#c98a53" stroke-width="1.5"/>
+  <text class="small" x="1558" y="704">Aggregate shares</text>
+  <text class="small" x="1525" y="755">Divide by the total weight to obtain a weighted mean.</text>
+</svg>
